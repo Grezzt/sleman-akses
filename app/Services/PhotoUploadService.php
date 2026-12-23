@@ -17,7 +17,7 @@ class PhotoUploadService
     {
         try {
             $this->configure();
-            $image = Image::read($file->getRealPath());
+            $image = Image::decodePath($file->getRealPath());
             $image->scaleDown(1200);
 
             $tempPath = $this->writeTempImage($image);
