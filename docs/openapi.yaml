@@ -24,6 +24,8 @@ tags:
     description: Manajemen foto pengguna (list, delete) — terintegrasi dengan Cloudinary
   - name: News
     description: Endpoint berita dan materi edukasi aksesibilitas fasilitas publik
+  - name: Notifications
+    description: Endpoint notifikasi status laporan pengguna
 security:
   - bearerAuth: []
 paths:
@@ -86,6 +88,46 @@ paths:
                 $ref: "#/components/schemas/SuccessMessage"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Kirim tautan reset kata sandi
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Permintaan reset diterima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Atur ulang kata sandi dengan token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Kata sandi berhasil diatur ulang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /profile:
     get:
       tags: [Profile]
@@ -115,6 +157,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /profile/password:
+    put:
+      tags: [Profile]
+      summary: Ubah kata sandi pengguna
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Kata sandi berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "422":
@@ -159,6 +222,19 @@ paths:
                 $ref: "#/components/schemas/MapLocationResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+  /reports/stats:
+    get:
+      tags: [Reports]
+      summary: Statistik ringkas laporan milik user
+      responses:
+        "200":
+          description: Berhasil mengambil statistik laporan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportStatsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
   /reports:
     get:
       tags: [Reports]
@@ -182,9 +258,9 @@ paths:
       tags: [Reports]
       summary: Buat laporan baru
       description: |-
-        Buat laporan baru dengan foto. Foto akan di-resize di server dan di-upload ke Cloudinary.
-        Field `photo` harus berupa file (`multipart/form-data`). Respons `photo_url` pada data
-        adalah URL HTTPS langsung dari Cloudinary (secure_url).
+        Buat laporan baru dengan URL foto yang sudah diunggah melalui `POST /media/upload`.
+        Field `photo_url` berisi string URL HTTPS Cloudinary (secure_url). Klien mobile tidak
+        menyimpan kredensial Cloudinary; proses upload dan resize dilakukan di backend.
       parameters:
         - in: header
           name: Idempotency-Key
@@ -199,9 +275,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: "#/components/schemas/StoreReportRequest"
-            encoding:
-              photo:
-                contentType: image/jpeg, image/png
       responses:
         "201":
           description: Laporan berhasil dikirim
@@ -257,6 +330,47 @@ paths:
                 $ref: "#/components/schemas/MediaListResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+
+  /media/upload:
+    post:
+      tags: [Media]
+      summary: Upload foto laporan
+      description: |-
+        Mengunggah foto laporan dari mobile melalui backend (autentikasi Sanctum + akun aktif).
+        Backend melakukan resize (maksimal 1200px) lalu upload ke Cloudinary sehingga kredensial
+        Cloudinary tidak pernah disimpan di aplikasi mobile.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: "File gambar (jpg/jpeg/png), maksimal 5MB."
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png
+      responses:
+        "201":
+          description: Foto berhasil diunggah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaUploadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          description: Gagal mengunggah foto ke penyimpanan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /media/{id}:
     delete:
@@ -341,6 +455,272 @@ paths:
                 $ref: "#/components/schemas/NewsDetailResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Daftar notifikasi pengguna
+      responses:
+        "200":
+          description: Daftar notifikasi berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Tandai semua notifikasi sudah dibaca
+      responses:
+        "200":
+          description: Semua notifikasi ditandai sudah dibaca
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationReadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /notifications/device-token:
+    post:
+      tags: [Notifications]
+      summary: Daftarkan device token push notification (FCM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTokenRequest"
+      responses:
+        "200":
+          description: Device token berhasil didaftarkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Notifications]
+      summary: Hapus device token push notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTokenDeleteRequest"
+      responses:
+        "200":
+          description: Device token berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Tandai satu notifikasi sudah dibaca
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: UUID notifikasi
+      responses:
+        "200":
+          description: Notifikasi ditandai sudah dibaca
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationReadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /notifications/{id}:
+    delete:
+      tags: [Notifications]
+      summary: Hapus notifikasi
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: UUID notifikasi
+      responses:
+        "200":
+          description: Notifikasi berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationReadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /facility-feedback-categories:
+    get:
+      tags: [Community]
+      summary: Daftar kategori pengaduan perubahan fasilitas
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar kategori pengaduan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FacilityFeedbackCategory"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /facility-feedbacks:
+    get:
+      tags: [Community]
+      summary: Riwayat pengaduan perubahan fasilitas milik user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Daftar pengaduan milik user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      feedbacks:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/FacilityFeedback"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      tags: [Community]
+      summary: Kirim pengaduan perubahan fasilitas
+      description: |-
+        Wajib login. Mendukung offline-first dengan `uuid`/`Idempotency-Key` dan metadata
+        CRDT (`crdt_clock`, `crdt_node_id`). Foto bukti opsional (`photo_url` hasil `/media/upload`).
+        Jika `uuid` sudah ada, server mengembalikan data yang sama (HTTP 200).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreFacilityFeedbackRequest"
+      responses:
+        "201":
+          description: Pengaduan berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityFeedbackResponse"
+        "200":
+          description: Pengaduan sudah ada (idempoten)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityFeedbackResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /facility-confirmations:
+    post:
+      tags: [Community]
+      summary: Kirim/ubah konfirmasi komunitas (Masih Sesuai / Sudah Berubah)
+      description: |-
+        Wajib login. Satu konfirmasi per user per fasilitas; konflik antar perangkat diselesaikan
+        dengan LWW-Register berdasarkan `crdt_clock` lalu `crdt_node_id`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreFacilityConfirmationRequest"
+      responses:
+        "201":
+          description: Konfirmasi baru tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityConfirmationResponse"
+        "200":
+          description: Konfirmasi diperbarui atau sudah sinkron
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityConfirmationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /map/{id}/community:
+    get:
+      tags: [Community]
+      summary: Ringkasan dan komentar publik komunitas fasilitas
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Data komunitas publik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/CommunityData"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -374,6 +754,205 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
   schemas:
+    FacilityFeedbackCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        label:
+          type: string
+        action_type:
+          type: string
+        sort_order:
+          type: integer
+    StoreFacilityFeedbackRequest:
+      type: object
+      required: [map_location_id, categories]
+      properties:
+        uuid:
+          type: string
+          maxLength: 36
+        map_location_id:
+          type: integer
+        categories:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 1500
+          nullable: true
+        photo_url:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: float
+          nullable: true
+        longitude:
+          type: number
+          format: float
+          nullable: true
+        crdt_clock:
+          type: integer
+          minimum: 0
+        crdt_node_id:
+          type: string
+          maxLength: 100
+    FacilityFeedback:
+      type: object
+      properties:
+        feedback_id:
+          type: integer
+        uuid:
+          type: string
+        map_location_id:
+          type: integer
+        place_name:
+          type: string
+          nullable: true
+        categories:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+          nullable: true
+        photo_url:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        evaluation_note:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    FacilityFeedbackResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/FacilityFeedback"
+    StoreFacilityConfirmationRequest:
+      type: object
+      required: [uuid, map_location_id, status]
+      properties:
+        uuid:
+          type: string
+          maxLength: 36
+        map_location_id:
+          type: integer
+        status:
+          type: string
+          enum: [still_valid, changed]
+        comment:
+          type: string
+          maxLength: 1000
+          nullable: true
+        photo_url:
+          type: string
+          nullable: true
+        crdt_clock:
+          type: integer
+          minimum: 0
+        crdt_node_id:
+          type: string
+          maxLength: 100
+    FacilityConfirmation:
+      type: object
+      properties:
+        confirmation_id:
+          type: integer
+        uuid:
+          type: string
+        map_location_id:
+          type: integer
+        status:
+          type: string
+          enum: [still_valid, changed]
+        comment:
+          type: string
+          nullable: true
+        photo_url:
+          type: string
+          nullable: true
+        crdt_clock:
+          type: integer
+        crdt_node_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FacilityConfirmationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            confirmation:
+              $ref: "#/components/schemas/FacilityConfirmation"
+            accepted:
+              type: boolean
+            idempotent:
+              type: boolean
+    CommunityData:
+      type: object
+      properties:
+        summary:
+          type: object
+          properties:
+            still_valid_count:
+              type: integer
+            changed_count:
+              type: integer
+            comment_count:
+              type: integer
+            total_confirmations:
+              type: integer
+        comments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              status:
+                type: string
+              comment:
+                type: string
+                nullable: true
+              photo_url:
+                type: string
+                nullable: true
+              author_name:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
     RegisterRequest:
       type: object
       required: [full_name, email, password, password_confirmation]
@@ -413,9 +992,69 @@ components:
         password_confirmation:
           type: string
           format: password
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password, new_password_confirmation]
+      properties:
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+        new_password_confirmation:
+          type: string
+          format: password
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    ResetPasswordRequest:
+      type: object
+      required: [email, token, password, password_confirmation]
+      properties:
+        email:
+          type: string
+          format: email
+        token:
+          type: string
+        password:
+          type: string
+          format: password
+          minLength: 8
+        password_confirmation:
+          type: string
+          format: password
+    DeviceTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 255
+        platform:
+          type: string
+          enum: [android, ios]
+        device_name:
+          type: string
+          maxLength: 120
+        sound_enabled:
+          type: boolean
+          default: true
+          description: "Preferensi suara notifikasi perangkat. false memakai channel senyap."
+    DeviceTokenDeleteRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
     StoreReportRequest:
       type: object
-      required: [latitude, longitude, photo, categories]
+      required: [latitude, longitude, photo_url, categories]
       properties:
         uuid:
           type: string
@@ -428,14 +1067,22 @@ components:
         longitude:
           type: number
           format: float
-        photo:
+        photo_url:
           type: string
-          format: binary
-          description: "File gambar (jpg/jpeg/png). Di-upload ke Cloudinary; server akan mengembalikan `photo_url` sebagai secure HTTPS URL. Max 5MB."
+          format: uri
+          description: "URL HTTPS foto hasil upload melalui `POST /media/upload` (dapat berisi beberapa URL dipisah koma). Max 5MB per file."
         categories:
           type: array
           items:
             $ref: "#/components/schemas/ReportCategoryInput"
+        crdt_clock:
+          type: integer
+          minimum: 0
+          description: "Lamport logical clock untuk metadata sinkronisasi CRDT."
+        crdt_node_id:
+          type: string
+          maxLength: 100
+          description: "ID perangkat/node pengirim untuk tie-breaker LWW."
     ReportCategoryInput:
       type: object
       required: [id, available]
@@ -548,6 +1195,22 @@ components:
         timestamp:
           type: string
           format: date-time
+    MediaUploadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Foto berhasil diunggah.
+        data:
+          type: object
+          properties:
+            photo_url:
+              type: string
+              format: uri
+              example: "https://res.cloudinary.com/demo/image/upload/v123/reports/1/uuid.jpg"
     MediaListResponse:
       type: object
       properties:
@@ -598,6 +1261,88 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReportDetail"
+    ReportStatsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Berhasil mengambil statistik laporan.
+        data:
+          type: object
+          properties:
+            total_dikirim:
+              type: integer
+            total_disetujui:
+              type: integer
+            total_ditolak:
+              type: integer
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: report_status
+        title:
+          type: string
+          example: Laporan Disetujui
+        message:
+          type: string
+        report_id:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          nullable: true
+          enum: [approved, rejected, null]
+        evaluation_note:
+          type: string
+          nullable: true
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    NotificationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Daftar notifikasi berhasil diambil.
+        data:
+          type: object
+          properties:
+            notifications:
+              type: array
+              items:
+                $ref: "#/components/schemas/Notification"
+            unread_count:
+              type: integer
+    NotificationReadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            unread_count:
+              type: integer
     ReportResponse:
       type: object
       properties:

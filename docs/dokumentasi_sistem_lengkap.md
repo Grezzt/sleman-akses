@@ -56,6 +56,16 @@ Admin (prefix /admin, middleware: auth + role:admin, name: admin.):
 - PUT /admin/categories/{id} -> Admin\CategoryController@update (admin.categories.update)
 - DELETE /admin/categories/{id} -> Admin\CategoryController@destroy (admin.categories.destroy)
 - GET /admin/users -> Admin\UserController@index (admin.users.index)
+- GET /admin/moderation -> Admin\ModerationController@index (admin.moderation.index)
+- GET /admin/export/reports/csv -> Admin\ReportExportController@csv (admin.export.csv)
+- GET /admin/export/reports/geojson -> Admin\ReportExportController@geojson (admin.export.geojson)
+- GET /admin/export/reports/pdf -> Admin\ReportExportController@pdf (admin.export.pdf)
+- GET /reset-password/{token} -> Auth\PasswordResetController@showForm (password.reset)
+- POST /reset-password -> Auth\PasswordResetController@reset (password.update)
+- GET /kebijakan-privasi -> PublicController@privacy (public.privacy)
+- GET /syarat-ketentuan -> PublicController@terms (public.terms)
+- GET /download -> PublicController@download (public.download)
+- GET /download/apk -> PublicController@downloadApk (public.download.apk)
 
 ### 2.2 API Routes (routes/api.php)
 
@@ -65,6 +75,8 @@ Public:
 
 - POST /api/v1/auth/register -> Api\AuthController@register
 - POST /api/v1/auth/login -> Api\AuthController@login
+- POST /api/v1/auth/forgot-password -> Api\AuthController@forgotPassword
+- POST /api/v1/auth/reset-password -> Api\AuthController@resetPassword
 - GET /api/v1/categories -> Api\CategoryController@index
 - GET /api/v1/map -> Api\MapController@index
 - GET /api/v1/map/{id} -> Api\MapController@show
@@ -74,9 +86,25 @@ Protected (middleware: auth:sanctum):
 - POST /api/v1/auth/logout -> Api\AuthController@logout
 - GET /api/v1/profile -> Api\ProfileController@show
 - PUT /api/v1/profile -> Api\ProfileController@update
+- PUT /api/v1/profile/password -> Api\ProfileController@updatePassword
+- GET /api/v1/reports/stats -> Api\ReportController@stats
 - GET /api/v1/reports -> Api\ReportController@index
 - POST /api/v1/reports -> Api\ReportController@store
 - GET /api/v1/reports/{id} -> Api\ReportController@show
+- GET /api/v1/media -> Api\MediaController@index
+- POST /api/v1/media/upload -> Api\MediaController@upload
+- DELETE /api/v1/media/{id} -> Api\MediaController@destroy
+- GET /api/v1/notifications -> Api\NotificationController@index
+- POST /api/v1/notifications/read-all -> Api\NotificationController@markAllAsRead
+- POST /api/v1/notifications/device-token -> Api\NotificationController@registerDeviceToken
+- DELETE /api/v1/notifications/device-token -> Api\NotificationController@removeDeviceToken
+- PATCH /api/v1/notifications/{id}/read -> Api\NotificationController@markAsRead
+- DELETE /api/v1/notifications/{id} -> Api\NotificationController@destroy
+
+Public (tambahan):
+
+- GET /api/v1/news -> Api\NewsController@index
+- GET /api/v1/news/{id} -> Api\NewsController@show
 
 ## 3. Dokumentasi Modul (MVC + Service + Repository)
 
@@ -242,28 +270,35 @@ Komponen:
 Validasi request:
 
 - latitude, longitude (range valid)
-- photo (jpg/jpeg/png, max 5MB)
+- photo_url (string URL HTTPS hasil upload endpoint `/api/v1/media/upload`)
 - categories[]: id (exists) + available (boolean)
 
 Alur ringkas:
 
-- Upload foto -> simpan report -> detail -> init validation pending.
+- Upload foto via `POST /api/v1/media/upload` (multipart `photo`, jpg/jpeg/png, max 5MB) -> server resize & upload ke Cloudinary -> simpan report dengan `photo_url` -> detail -> init validation pending.
 
 #### 3.10.1 Storage Foto (Cloudinary)
 
 - Penyimpanan foto laporan menggunakan Cloudinary (secure CDN). Foto di-resize dulu di server, lalu di-upload ke Cloudinary.
+- Aplikasi mobile tidak menyimpan `CLOUDINARY_API_SECRET`; seluruh upload foto laporan melewati endpoint backend terautentikasi `POST /api/v1/media/upload` (Sanctum + middleware akun aktif).
 - `photo_url` yang disimpan dan dikembalikan oleh API adalah URL HTTPS dari Cloudinary (`secure_url`).
 - Pengaturan Cloudinary disimpan di environment variables: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, dan opsional `CLOUDINARY_FOLDER` (default: `reports`).
-- Saat laporan dihapus atau rollback dibuat, service akan menghapus file di Cloudinary menggunakan `public_id` yang diekstrak dari URL.
+- Saat laporan dihapus atau rollback dibuat, service akan menghapus file di Cloudinary menggunakan `public_id` yang diekstrak dari URL (mendukung beberapa URL yang dipisah koma).
 
 Contoh request (curl) untuk membuat laporan dengan foto:
 
 ```
+# 1) Upload foto melalui backend
+curl -X POST "http://localhost:8000/api/v1/media/upload" \
+	-H "Authorization: Bearer <TOKEN>" \
+	-F "photo=@/path/to/photo.jpg"
+
+# 2) Buat laporan memakai photo_url dari respons upload
 curl -X POST "http://localhost:8000/api/v1/reports" \
 	-H "Authorization: Bearer <TOKEN>" \
 	-F "latitude=-7.75" \
 	-F "longitude=110.366" \
-	-F "photo=@/path/to/photo.jpg" \
+	-F "photo_url=https://res.cloudinary.com/<cloud_name>/image/upload/v.../reports/<user_id>/<uuid>.jpg" \
 	-F "categories[0][id]=1" \
 	-F "categories[0][available]=true"
 ```
@@ -286,10 +321,11 @@ Respons sukses (201) — contoh ringkas:
 }
 ```
 
-#### 3.10.2 API Media (daftar & hapus foto)
+#### 3.10.2 API Media (upload, daftar & hapus foto)
 
+- `POST /api/v1/media/upload` (protected — `auth:sanctum` + `active`): Menerima multipart `photo` (jpg/jpeg/png, max 5MB), melakukan resize di server, mengunggah ke Cloudinary, dan mengembalikan `data.photo_url`.
 - `GET /api/v1/media` (protected — `auth:sanctum`): Mengembalikan daftar foto yang di-upload oleh user.
-- `DELETE /api/v1/media/{id}` (protected — `auth:sanctum`): Menghapus foto pada laporan dengan `id` tersebut. Server akan menghapus foto dari Cloudinary dan mengosongkan `photo_url` pada record laporan.
+- `DELETE /api/v1/media/{id}` (protected — `auth:sanctum`): Menghapus seluruh foto pada laporan dengan `id` tersebut (mendukung `photo_url` berisi beberapa URL dipisah koma). Server akan menghapus foto dari Cloudinary dan mengosongkan `photo_url` pada record laporan.
 
 Contoh `GET /media`:
 
@@ -329,9 +365,66 @@ Komponen:
 
 Fitur:
 
-- List lokasi terpublikasi.
+- List lokasi terpublikasi (hanya status aktif; lokasi nonaktif disembunyikan dari publik & mobile).
 - Detail lokasi terpublikasi.
 - List kategori fasilitas.
+
+### 3.12 Modul API Notifikasi (Mobile)
+
+Komponen:
+
+- Controller: app/Http/Controllers/Api/NotificationController.php
+- Notification: app/Notifications/ReportStatusNotification.php
+- Tabel: `notifications` (Laravel database notifications)
+- Pemicu: `ValidationService` saat admin approve/reject laporan
+
+Endpoint (protected `auth:sanctum`):
+
+- `GET /api/v1/notifications` -> daftar notifikasi + `unread_count`
+- `POST /api/v1/notifications/read-all` -> tandai semua dibaca
+- `PATCH /api/v1/notifications/{id}/read` -> tandai satu dibaca
+- `DELETE /api/v1/notifications/{id}` -> hapus notifikasi
+
+### 3.13 Modul API Berita (Mobile)
+
+Komponen:
+
+- Controller: app/Http/Controllers/Api/NewsController.php
+- Service: app/Services/ArticleService.php, app/Services/NewsScraperService.php
+- Resource: app/Http/Resources/ArticleResource.php
+
+Endpoint (public):
+
+- `GET /api/v1/news` -> daftar berita terpublikasi (filter `category`, `search`, pagination)
+- `GET /api/v1/news/{id}` -> detail berita berdasarkan ID atau slug (increment views)
+
+### 3.14 Modul Push Notification (FCM) & Reset Password
+
+- `PushNotificationService` mengirim notifikasi Firebase Cloud Messaging HTTP v1 saat status laporan berubah (approved/rejected).
+- Device token mobile didaftarkan melalui `POST /api/v1/notifications/device-token` dan dihapus melalui `DELETE /api/v1/notifications/device-token`. Payload register menerima `sound_enabled` (boolean, default `true`) untuk memilih channel senyap saat suara notifikasi dimatikan.
+- Preferensi mobile disinkronkan ke backend: mematikan toggle "Status Laporan" akan menghapus device token sehingga push background berhenti; mematikan "Suara Notifikasi" membuat backend memakai channel `sleman_akses_reports_silent`.
+- Konfigurasi backend: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` atau `FIREBASE_SERVICE_ACCOUNT_PATH`.
+- Reset password: `POST /api/v1/auth/forgot-password` mengirim tautan reset (Laravel Password Broker) dan `POST /api/v1/auth/reset-password` mengatur ulang kata sandi serta mencabut token Sanctum.
+- Pengiriman email reset memakai transport kustom Brevo API (`App\Mail\Transport\BrevoApiTransport`, mailer `brevo`). Isi `BREVO_API_KEY` dari Brevo (SMTP & API > API Keys), pastikan `MAIL_FROM_ADDRESS` atau `BREVO_SENDER_EMAIL` adalah pengirim yang sudah diverifikasi di Brevo, dan biarkan `MAIL_MAILER=brevo`. Untuk debugging lokal tanpa mengirim email, ubah `MAIL_MAILER=log`.
+- Pengiriman push FCM nyata memerlukan kredensial Firebase asli: `google-services.json` (mobile) serta `FIREBASE_PROJECT_ID` dan `FIREBASE_SERVICE_ACCOUNT_JSON`/`FIREBASE_SERVICE_ACCOUNT_PATH` (backend). Tanpa kredensial tersebut, notifikasi in-app tetap berjalan dan push dilewati dengan aman.
+- Middleware `active` (`EnsureUserIsActive`) memblokir akun nonaktif pada seluruh rute API protected.
+
+### 3.15 Modul Export Laporan Pemda (TA-4)
+
+- `ReportExportService` + `Admin\ReportExportController` menyediakan unduhan:
+  - CSV seluruh laporan + hasil validasi + fasilitas;
+  - GeoJSON fasilitas terpublikasi;
+  - PDF ringkasan eksekutif untuk Dinas Sosial (statistik, disparitas 17 kapanewon hasil DBSCAN, daftar fasilitas).
+- Tombol unduh tersedia di Dashboard Admin dan header Analitik Spasial.
+
+### 3.16 Modul Moderasi Cerdas Crowdsourcing (TA-5)
+
+- `ModerationService` + `ModerationRepository`:
+  - deteksi duplikasi radius 15 meter dalam 24 jam (Haversine);
+  - flag `outside_sleman` dan `rapid_submission`;
+  - skor integritas kontributor (0–100: approval rate, aktivitas, penalti duplikat).
+- Hasil moderasi disimpan di `reports.moderation_flags`, `integrity_score`, `duplicate_of_report_id`.
+- Halaman admin `/admin/moderation` menampilkan laporan yang ditandai dan skor integritas kontributor.
 
 ## 4. Dokumentasi Per Folder Utama
 
@@ -350,6 +443,10 @@ Fitur:
 - MapLocationService: fetch/delete map locations.
 - CategoryService: CRUD kategori.
 - PhotoUploadService: upload/resize/hapus foto.
+- `NotificationController`: list/mark-read/mark-all/delete notifikasi pengguna.
+- `ValidationService`: mengirim `ReportStatusNotification` ke pelapor setelah keputusan admin.
+- `PhotoUploadService`: upload/resize/hapus foto di Cloudinary (Intervention Image v4 `decodePath`).
+- `AuthService`: menolak login akun nonaktif (`is_active = false`); `UserController` mencabut token saat akun dinonaktifkan.
 
 ### 4.3 app/Repositories
 
@@ -385,6 +482,35 @@ Fitur:
 
 - migrations/: struktur tabel dan relasi.
 - seeders/: data awal kategori + admin.
+
+### 3.15 Pengaduan Perubahan, Komunitas, dan Sinkronisasi CRDT
+
+#### Tabel baru
+- `facility_feedback_categories`: master kategori checkbox pengaduan (`not_exist`, `not_relevant`, `not_accessible`, `condition_changed`, `photo_outdated`, `location_wrong`, `category_wrong`, `other`).
+- `facility_feedbacks`: pengaduan perubahan fasilitas (wajib login, `uuid` unik/idempoten, kategori JSON, catatan, foto opsional, `status` pending/approved/rejected, `admin_id`, `evaluation_note`, metadata CRDT `crdt_clock`/`crdt_node_id`).
+- `facility_confirmations`: konfirmasi komunitas `still_valid`/`changed` + komentar & foto opsional, satu baris per `(map_location_id, user_id)`, `is_visible` untuk moderasi admin, metadata CRDT.
+- `map_location_histories`: audit trail perubahan fasilitas (`action`, `before_data`, `after_data`, pelaku, pengaduan terkait).
+- Kolom baru `map_locations`: `photo_url` (override foto), `inactive_at`, `inactive_reason`, `inactive_feedback_id`, `community_recommended_at`.
+
+#### Endpoint API
+- `GET /api/v1/facility-feedback-categories` (protected)
+- `GET /api/v1/facility-feedbacks`, `POST /api/v1/facility-feedbacks` (protected, idempotent)
+- `POST /api/v1/facility-confirmations` (protected, LWW-Register per user+fasilitas)
+- `GET /api/v1/map/{id}/community` (publik: ringkasan + komentar tampil; fasilitas nonaktif 404)
+- Admin web: `/admin/facility-feedbacks` (index/show/approve/reject), `/admin/community` (rekomendasi, moderasi visibilitas komentar, notifikasi admin).
+- Notifikasi: `FacilityFeedbackStatusNotification` ke pelapor saat pengaduan diputuskan; `CommunityRecommendationNotification` ke admin saat jumlah `Sudah Berubah` mencapai ambang (`COMMUNITY_RECOMMENDATION_THRESHOLD`, default 3) **tanpa mengubah status fasilitas otomatis**.
+
+#### Perilaku offline-first & CRDT
+- Mobile memakai Hive outbox baru: `facility_feedback_outbox_box`, `facility_confirmation_outbox_box` (diinisialisasi `CommunitySyncService`), plus `crdt_meta_box` untuk Lamport clock & node id perangkat (`CrdtClockService`).
+- Laporan, pengaduan, dan konfirmasi dikirim dengan UUID idempotent + `crdt_clock` + `crdt_node_id`; retry otomatis saat koneksi kembali (`connectivity_plus`).
+- Konflik perubahan konfirmasi antar perangkat diselesaikan dengan **LWW-Register** deterministik (`App\Services\Crdt\LwwRegister`: clock lebih tinggi menang; bila clock sama, `node_id` leksikografis lebih besar menang).
+- Pengaduan/laporan bersifat append-only set oleh UUID idempotent (setara OR-Set grow-only) sehingga duplikasi tidak menciptakan data ganda.
+
+#### Aturan fasilitas tidak aktif
+- Jika pengaduan "tidak ada/tidak relevan/tidak dapat diakses" disetujui admin → `map_locations.status = inactive`, `inactive_at`, `inactive_reason`, `inactive_feedback_id` disimpan + history.
+- Fasilitas nonaktif hilang dari peta/daftar publik web & mobile (`getAllPublished`, `MapController@show` 404), dan dikecualikan dari agregat: GeoJSON, PDF/DBSCAN/kapanewon, dashboard, statistik landing.
+- Admin tetap melihat fasilitas dengan label **Tidak Aktif** di halaman Peta Kelola.
+- Tidak ada aturan waktu/basi otomatis; status hanya berubah melalui keputusan admin.
 
 ## 5. Catatan Konfigurasi
 
