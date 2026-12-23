@@ -65,6 +65,14 @@ return [
             'transport' => 'resend',
         ],
 
+        'brevo' => [
+            'transport' => 'brevo',
+            'api_key' => env('BREVO_API_KEY'),
+            'endpoint' => env('BREVO_API_URL', 'https://api.brevo.com/v3/smtp/email'),
+            'sender_email' => env('BREVO_SENDER_EMAIL'),
+            'sender_name' => env('BREVO_SENDER_NAME'),
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
