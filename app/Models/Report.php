@@ -15,6 +15,11 @@ class Report extends Model
         'latitude',
         'longitude',
         'photo_url',
+        'moderation_flags',
+        'integrity_score',
+        'duplicate_of_report_id',
+        'crdt_clock',
+        'crdt_node_id',
         'timestamp',
     ];
 
@@ -22,6 +27,9 @@ class Report extends Model
         'timestamp' => 'datetime',
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
+        'moderation_flags' => 'array',
+        'integrity_score' => 'integer',
+        'crdt_clock' => 'integer',
     ];
 
     public function user(): BelongsTo

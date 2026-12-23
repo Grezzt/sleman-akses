@@ -14,7 +14,8 @@ class ReportService
     public function __construct(
         private readonly ReportRepositoryInterface $reports,
         private readonly ValidationRepositoryInterface $validations,
-        private readonly PhotoUploadService $photoUploadService
+        private readonly PhotoUploadService $photoUploadService,
+        private readonly ModerationService $moderation
     ) {}
 
     public function createReport(array $data, int $userId, string $photoUrl): Report
@@ -27,12 +28,27 @@ class ReportService
                 }
             }
 
+            $assessment = $this->moderation->assessNewReport(
+                (float) $data['latitude'],
+                (float) $data['longitude'],
+                $userId,
+                null,
+                $data['categories'] ?? []
+            );
+
             $report = $this->reports->create([
                 'uuid' => $data['uuid'] ?? null,
                 'user_id' => $userId,
                 'latitude' => $data['latitude'],
                 'longitude' => $data['longitude'],
                 'photo_url' => $photoUrl,
+                'moderation_flags' => $assessment['flags'],
+                'integrity_score' => $assessment['integrity_score'],
+                'duplicate_of_report_id' => $assessment['duplicate_of_report_id'],
+                'crdt_clock' => max(0, (int) ($data['crdt_clock'] ?? 0)),
+                'crdt_node_id' => isset($data['crdt_node_id']) && trim((string) $data['crdt_node_id']) !== ''
+                    ? substr(trim((string) $data['crdt_node_id']), 0, 100)
+                    : null,
             ]);
 
             $categories = $data['categories'] ?? [];

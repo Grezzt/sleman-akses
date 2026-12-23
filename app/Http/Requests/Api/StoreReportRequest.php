@@ -21,6 +21,8 @@ class StoreReportRequest extends FormRequest
       'categories' => ['required', 'array', 'min:1'],
       'categories.*.id' => ['required', 'integer', 'exists:facility_categories,id'],
       'categories.*.available' => ['required', 'boolean'],
+      'crdt_clock' => ['nullable', 'integer', 'min:0'],
+      'crdt_node_id' => ['nullable', 'string', 'max:100'],
     ];
   }
 }
