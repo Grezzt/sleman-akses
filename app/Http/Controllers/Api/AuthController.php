@@ -42,11 +42,53 @@ class AuthController extends Controller
         ],
       ]);
     } catch (RuntimeException $e) {
+      $inactive = str_contains($e->getMessage(), 'dinonaktifkan');
+
       return response()->json([
         'success' => false,
-        'message' => 'Email atau password salah.',
+        'message' => $inactive ? $e->getMessage() : 'Email atau password salah.',
         'errors' => null,
-      ], 401);
+      ], $inactive ? 403 : 401);
+    }
+  }
+
+  public function forgotPassword(Request $request): JsonResponse
+  {
+    $validated = $request->validate([
+      'email' => ['required', 'email'],
+    ]);
+
+    $this->auth->sendPasswordResetLink($validated['email']);
+
+    return response()->json([
+      'success' => true,
+      'message' => 'Jika email terdaftar, tautan reset kata sandi telah dikirim.',
+      'data' => null,
+    ]);
+  }
+
+  public function resetPassword(Request $request): JsonResponse
+  {
+    $validated = $request->validate([
+      'email' => ['required', 'email'],
+      'token' => ['required', 'string'],
+      'password' => ['required', 'string', 'min:8', 'confirmed'],
+    ]);
+
+    try {
+      $this->auth->resetPassword($validated);
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Kata sandi berhasil diatur ulang. Silakan masuk kembali.',
+        'data' => null,
+      ]);
+    } catch (RuntimeException $e) {
+      return response()->json([
+        'success' => false,
+        'message' => $e->getMessage(),
+        'errors' => null,
+      ], 422);
     }
   }
 

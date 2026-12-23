@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Throwable;
 
 class AuthService
@@ -33,6 +34,12 @@ class AuthService
     public function login(array $credentials): array
     {
         try {
+            $user = $this->users->findByEmail($credentials['email'] ?? '');
+
+            if ($user && !$user->is_active) {
+                throw new \RuntimeException('Akun Anda telah dinonaktifkan.');
+            }
+
             if (!Auth::attempt($credentials)) {
                 throw new \RuntimeException('Invalid credentials.');
             }
@@ -42,6 +49,11 @@ class AuthService
 
             if (!$user) {
                 throw new \RuntimeException('Authenticated user not found.');
+            }
+
+            if (!$user->is_active) {
+                Auth::logout();
+                throw new \RuntimeException('Akun Anda telah dinonaktifkan.');
             }
 
             if (!in_array($user->role, ['user', 'admin'], true)) {
@@ -72,6 +84,37 @@ class AuthService
             $user->tokens()->whereKey($tokenId)->delete();
         } catch (Throwable $e) {
             throw new \RuntimeException('Failed to logout.', 0, $e);
+        }
+    }
+
+    public function sendPasswordResetLink(string $email): void
+    {
+        try {
+            $user = $this->users->findByEmail($email);
+
+            if (!$user || !$user->is_active) {
+                return;
+            }
+
+            Password::broker()->sendResetLink(['email' => $email]);
+        } catch (Throwable $e) {
+            // Do not expose mail failures / account existence to clients.
+            report($e);
+        }
+    }
+
+    public function resetPassword(array $data): void
+    {
+        $status = Password::broker()->reset($data, function (User $user, string $password) {
+            $this->users->update($user, [
+                'password' => Hash::make($password),
+            ]);
+
+            $user->tokens()->delete();
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw new \RuntimeException('Token reset tidak valid atau sudah kedaluwarsa.');
         }
     }
 }
