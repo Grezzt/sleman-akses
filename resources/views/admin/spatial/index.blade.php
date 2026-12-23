@@ -88,6 +88,11 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3 flex-shrink-0">
+                <a href="{{ route('admin.export.pdf') }}"
+                    class="px-5 py-2.5 rounded-full font-bold border-2 border-border-solid bg-surface text-text-primary hover:bg-slate-100 transition-all shadow-[2px_2px_0px_0px_var(--color-border-solid)] text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-file-pdf text-primary"></i>
+                    <span>Unduh PDF Pemda</span>
+                </a>
                 <a href="{{ route('admin.map.index') }}"
                     class="px-5 py-2.5 rounded-full font-bold border-2 border-border-solid bg-surface text-text-primary hover:bg-slate-100 transition-all shadow-[2px_2px_0px_0px_var(--color-border-solid)] text-sm flex items-center gap-2">
                     <i class="fa-solid fa-map-pin text-primary"></i>

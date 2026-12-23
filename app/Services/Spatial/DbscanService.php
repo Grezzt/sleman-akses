@@ -33,7 +33,7 @@ class DbscanService
      * @param int $minPts Jumlah minimum titik untuk membentuk klaster (default 3)
      * @return array
      */
-    public function run(float $epsilon = 800.0, int $minPts = 3): array
+    public function run(float $epsilon = 800.0, int $minPts = 3, array $filters = []): array
     {
         // 1. Ambil seluruh fasilitas publik aktif beserta detail relasi
         $locations = MapLocation::with([
@@ -41,6 +41,8 @@ class DbscanService
             'validation.report.user',
         ])
             ->where('status', 'active')
+            ->when(!empty($filters['start_date']), fn ($query) => $query->whereDate('publish_date', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn ($query) => $query->whereDate('publish_date', '<=', $filters['end_date']))
             ->get();
 
         $n = $locations->count();
