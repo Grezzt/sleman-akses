@@ -26,7 +26,7 @@ class MapLocationResource extends JsonResource
       'latitude' => $this->latitude,
       'longitude' => $this->longitude,
       'publish_date' => $this->publish_date,
-      'photo_url' => $report?->photo_url,
+      'photo_url' => $this->photo_url ?: $report?->photo_url,
       'reported_by' => $reporter?->full_name,
       'facilities' => $report?->details?->map(function ($detail) {
         return [

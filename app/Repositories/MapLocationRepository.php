@@ -40,6 +40,18 @@ class MapLocationRepository implements MapLocationRepositoryInterface
       'validation.report.details.category',
     ])
       ->whereNotNull('publish_date')
+      ->where('status', '!=', 'inactive')
+      ->get();
+  }
+
+  public function getAllForAdmin(): Collection
+  {
+    return MapLocation::with([
+      'validation.user',
+      'validation.report.user',
+      'validation.report.details.category',
+    ])
+      ->whereNotNull('publish_date')
       ->get();
   }
 
@@ -52,7 +64,7 @@ class MapLocationRepository implements MapLocationRepositoryInterface
     ])->find($id);
   }
 
-  public function getPublishedPaginated(int $perPage = 10): LengthAwarePaginator
+  public function getPublishedPaginated(int $perPage = 10, bool $includeInactive = false): LengthAwarePaginator
   {
     return MapLocation::with([
       'validation.user',
@@ -60,13 +72,22 @@ class MapLocationRepository implements MapLocationRepositoryInterface
       'validation.report.details.category',
     ])
       ->whereNotNull('publish_date')
+      ->when(!$includeInactive, fn($query) => $query->where('status', '!=', 'inactive'))
       ->latest('publish_date')
       ->paginate($perPage);
   }
 
-  public function updateStatus(int $id, string $status): bool
+  public function updateStatus(int $id, string $status, array $extra = []): bool
   {
-    return (bool) MapLocation::whereKey($id)->update(['status' => $status]);
+    return (bool) MapLocation::whereKey($id)->update(['status' => $status] + $extra);
+  }
+
+  public function update(MapLocation $location, array $data): MapLocation
+  {
+    $location->fill($data);
+    $location->save();
+
+    return $location;
   }
 
   public function delete(int $id): bool

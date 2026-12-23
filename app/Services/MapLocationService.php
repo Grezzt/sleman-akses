@@ -74,10 +74,23 @@ class MapLocationService
         }
     }
 
-    public function getPublishedPaginated(int $perPage = 10): LengthAwarePaginator
+    public function getAllForAdmin(): Collection
     {
         try {
-            return $this->mapLocations->getPublishedPaginated($perPage);
+            return $this->mapLocations->getAllForAdmin();
+        } catch (Throwable $e) {
+            if ($e instanceof \RuntimeException) {
+                throw $e;
+            }
+
+            throw new \RuntimeException('Failed to fetch all map locations.', 0, $e);
+        }
+    }
+
+    public function getPublishedPaginated(int $perPage = 10, bool $includeInactive = false): LengthAwarePaginator
+    {
+        try {
+            return $this->mapLocations->getPublishedPaginated($perPage, $includeInactive);
         } catch (Throwable $e) {
             if ($e instanceof \RuntimeException) {
                 throw $e;
@@ -96,7 +109,15 @@ class MapLocationService
             }
 
             $newStatus = $location->status === 'active' ? 'inactive' : 'active';
-            return $this->mapLocations->updateStatus($id, $newStatus);
+            $extra = $newStatus === 'active'
+                ? [
+                    'inactive_at' => null,
+                    'inactive_reason' => null,
+                    'inactive_feedback_id' => null,
+                ]
+                : [];
+
+            return $this->mapLocations->updateStatus($id, $newStatus, $extra);
         } catch (Throwable $e) {
             if ($e instanceof \RuntimeException) {
                 throw $e;

@@ -16,11 +16,15 @@ interface MapLocationRepositoryInterface
 
   public function getAllPublished(): Collection;
 
+  public function getAllForAdmin(): Collection;
+
   public function findWithDetails(int $id): ?MapLocation;
 
-  public function getPublishedPaginated(int $perPage = 10): LengthAwarePaginator;
+  public function getPublishedPaginated(int $perPage = 10, bool $includeInactive = false): LengthAwarePaginator;
 
-  public function updateStatus(int $id, string $status): bool;
+  public function updateStatus(int $id, string $status, array $extra = []): bool;
+
+  public function update(MapLocation $location, array $data): MapLocation;
 
   public function delete(int $id): bool;
 }

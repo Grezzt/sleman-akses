@@ -14,8 +14,8 @@ class MapController extends Controller
 
   public function index(Request $request): View
   {
-    $locations = $this->mapService->getPublishedPaginated($request->get('per_page', 5));
-    $allLocations = $this->mapService->getPublished();
+    $locations = $this->mapService->getPublishedPaginated($request->get('per_page', 5), true);
+    $allLocations = $this->mapService->getAllForAdmin();
 
     $markers = $allLocations->map(function ($location) {
       $report = $location->validation?->report;
@@ -60,9 +60,15 @@ class MapController extends Controller
           ];
       })->values()->toArray() : [];
 
-      $photoUrls = $report?->photo_url ? explode(',', $report->photo_url) : [];
+      $photoSource = $location->photo_url ?: $report?->photo_url;
+      $photoUrls = $photoSource ? explode(',', $photoSource) : [];
       $fullPhotoUrls = array_map(function ($path) {
-          return asset(trim($path));
+          $path = trim($path);
+          if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+              return $path;
+          }
+
+          return asset($path);
       }, $photoUrls);
 
       return [

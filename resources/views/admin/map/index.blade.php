@@ -120,7 +120,7 @@
                                     @if($location->status === 'active')
                                         <span class="px-2 py-0.5 bg-success text-white text-[10px] rounded-full font-bold">Aktif</span>
                                     @else
-                                        <span class="px-2 py-0.5 bg-slate-400 text-white text-[10px] rounded-full font-bold">Nonaktif</span>
+                                        <span class="px-2 py-0.5 bg-slate-500 text-white text-[10px] rounded-full font-bold">Tidak Aktif</span>
                                     @endif
                                 </div>
                             </button>
@@ -318,7 +318,7 @@
                 toggleBtn.textContent = 'Nonaktifkan';
                 toggleBtn.className = 'px-4 py-1.5 rounded-full font-bold text-xs border-2 border-border-solid bg-white hover:bg-slate-200 text-text-onsurface transition-all';
             } else {
-                statusPill.textContent = 'NONAKTIF';
+                statusPill.textContent = 'TIDAK AKTIF';
                 statusPill.className = 'absolute top-4 right-14 bg-slate-500 text-surface font-bold text-xs px-3 py-1 rounded-full shadow-md uppercase z-10';
                 toggleBtn.textContent = 'Aktifkan';
                 toggleBtn.className = 'px-4 py-1.5 rounded-full font-bold text-xs border-2 border-primary bg-primary hover:bg-primary-hover text-white transition-all shadow-[2px_2px_0px_0px_var(--color-secondary)]';
@@ -488,10 +488,10 @@
                             const container = listButton.closest('.p-4');
                             if (markerData.raw_status === 'inactive') {
                                 container.classList.add('opacity-60');
-                                listButton.innerHTML = listButton.innerHTML.replace('bg-success text-white', 'bg-slate-400 text-white').replace('Aktif', 'Nonaktif');
+                                listButton.innerHTML = listButton.innerHTML.replace('bg-success text-white', 'bg-slate-500 text-white').replace('Aktif', 'Tidak Aktif');
                             } else {
                                 container.classList.remove('opacity-60');
-                                listButton.innerHTML = listButton.innerHTML.replace('bg-slate-400 text-white', 'bg-success text-white').replace('Nonaktif', 'Aktif');
+                                listButton.innerHTML = listButton.innerHTML.replace('bg-slate-500 text-white', 'bg-success text-white').replace('Tidak Aktif', 'Aktif');
                             }
                         }
                         
