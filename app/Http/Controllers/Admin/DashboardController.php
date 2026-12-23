@@ -3,19 +3,27 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Validation;
+use App\Models\Report;
 use App\Models\User;
+use App\Models\Validation;
+use App\Services\FacilityConfirmationService;
+use App\Services\FacilityFeedbackService;
 use App\Services\MapLocationService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-  public function __construct(private readonly MapLocationService $mapService) {}
+  public function __construct(
+    private readonly MapLocationService $mapService,
+    private readonly FacilityConfirmationService $confirmations,
+    private readonly FacilityFeedbackService $feedbacks
+  ) {}
 
-  public function index(): View
+  public function index(Request $request): View
   {
-    $totalReports = Validation::count();
+    $totalReports = Report::count();
     $pendingCount = Validation::where('approval_status', 'pending')->count();
     $approvedCount = Validation::where('approval_status', 'approved')->count();
     $rejectedCount = Validation::where('approval_status', 'rejected')->count();
@@ -62,6 +70,10 @@ class DashboardController extends Controller
       'recentLocations' => $recentLocations,
       'recentReports' => $recentReports,
       'mapPoints' => $mapPoints,
+      'pendingFeedbackCount' => $this->feedbacks->pendingCount(),
+      'recommendedLocations' => $this->confirmations->getRecommendations(),
+      'adminNotifications' => $request->user()?->notifications()->latest()->take(5)->get() ?? collect(),
+      'unreadAdminNotifications' => $request->user()?->unreadNotifications()->count() ?? 0,
     ]);
   }
 
@@ -70,7 +82,7 @@ class DashboardController extends Controller
     $start = Carbon::now()->startOfMonth()->subMonths(11);
     $end = Carbon::now()->endOfMonth();
 
-    $rawData = Validation::query()
+    $rawData = Report::query()
       ->whereBetween('created_at', [$start, $end])
       ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as total')
       ->groupBy('month')

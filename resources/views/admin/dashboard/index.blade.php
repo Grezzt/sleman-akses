@@ -25,6 +25,93 @@
         <x-stat-card title="Ditolak" :value="$rejectedCount" icon="fa-solid fa-circle-xmark" color="danger" />
     </div>
 
+    <div class="admin-card m-0 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+            <h5 class="mb-1 font-black text-lg text-text-primary m-0">Generator Laporan Pemda (Dinas Sosial)</h5>
+            <p class="text-sm font-bold text-text-muted m-0">Unduh ringkasan eksekutif PDF, data laporan CSV, atau sebaran fasilitas GeoJSON.</p>
+        </div>
+        <form method="GET" class="flex flex-wrap items-end gap-2">
+            <div class="flex flex-col gap-1">
+                <label for="export_start_date" class="text-[10px] font-black uppercase tracking-wider text-text-muted">Dari Tanggal</label>
+                <input id="export_start_date" name="start_date" type="date" value="{{ request('start_date') }}"
+                    class="px-3 py-2 rounded-xl border-2 border-border-solid bg-surface text-text-primary text-xs font-bold focus:outline-none focus:border-primary">
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="export_end_date" class="text-[10px] font-black uppercase tracking-wider text-text-muted">Sampai Tanggal</label>
+                <input id="export_end_date" name="end_date" type="date" value="{{ request('end_date') }}"
+                    class="px-3 py-2 rounded-xl border-2 border-border-solid bg-surface text-text-primary text-xs font-bold focus:outline-none focus:border-primary">
+            </div>
+            <button type="submit" formaction="{{ route('admin.export.pdf') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 border-border-solid bg-primary text-white font-black text-xs shadow-[2px_2px_0px_0px_var(--color-secondary)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer">
+                <i class="fa-solid fa-file-pdf"></i> Unduh PDF
+            </button>
+            <button type="submit" formaction="{{ route('admin.export.csv') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 border-border-solid bg-surface text-text-primary font-black text-xs shadow-[2px_2px_0px_0px_var(--color-border-solid)] hover:bg-slate-50 transition-all cursor-pointer">
+                <i class="fa-solid fa-file-csv text-primary"></i> Unduh CSV
+            </button>
+            <button type="submit" formaction="{{ route('admin.export.geojson') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 border-border-solid bg-surface text-text-primary font-black text-xs shadow-[2px_2px_0px_0px_var(--color-border-solid)] hover:bg-slate-50 transition-all cursor-pointer">
+                <i class="fa-solid fa-map-location-dot text-primary"></i> Unduh GeoJSON
+            </button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="admin-card m-0">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <img src="{{ asset('maskot-genit.svg') }}" alt="Maskot" class="w-14 h-14 object-contain">
+                    <div>
+                        <h5 class="font-black text-lg text-text-primary m-0">Rekomendasi Komunitas & Pengaduan</h5>
+                        <p class="text-xs font-bold text-text-muted m-0">{{ $pendingFeedbackCount }} pengaduan menunggu tinjauan admin.</p>
+                    </div>
+                </div>
+                <a href="{{ route('admin.facility-feedbacks.index') }}" class="px-4 py-2 rounded-full bg-primary text-white font-black text-xs border-2 border-border-solid shadow-[2px_2px_0px_0px_var(--color-secondary)]">
+                    Buka Pengaduan
+                </a>
+            </div>
+            <div class="space-y-2">
+                @forelse ($recommendedLocations as $loc)
+                    <div class="p-3 rounded-xl border-2 border-amber-300 bg-amber-50 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-black text-text-primary m-0">{{ $loc->place_name }}</p>
+                            <p class="text-[11px] font-bold text-text-muted m-0">{{ $loc->address }}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-rose-100 border border-rose-400 text-rose-700 text-[10px] font-black">{{ $loc->changed_count }} Sudah Berubah · {{ $loc->still_valid_count }} Masih Sesuai</span>
+                    </div>
+                @empty
+                    <p class="text-xs font-bold text-text-muted">Belum ada rekomendasi komunitas yang mencapai ambang.</p>
+                @endforelse
+            </div>
+            <div class="mt-4 text-right">
+                <a href="{{ route('admin.community.index') }}" class="text-xs font-black text-primary hover:underline">Lihat semua rekomendasi & komentar →</a>
+            </div>
+        </div>
+
+        <div class="admin-card m-0">
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                    <h5 class="font-black text-lg text-text-primary m-0">Notifikasi Admin</h5>
+                    <p class="text-xs font-bold text-text-muted m-0">{{ $unreadAdminNotifications }} notifikasi belum dibaca</p>
+                </div>
+                @if ($unreadAdminNotifications > 0)
+                    <form method="POST" action="{{ route('admin.community.notifications.read') }}">
+                        @csrf
+                        <button type="submit" class="px-3 py-1.5 rounded-full border-2 border-border-solid bg-surface text-primary font-black text-[11px]">Tandai Dibaca</button>
+                    </form>
+                @endif
+            </div>
+            <div class="space-y-2 max-h-64 overflow-y-auto">
+                @forelse ($adminNotifications as $notification)
+                    @php $data = is_array($notification->data) ? $notification->data : []; @endphp
+                    <div class="p-3 rounded-xl border border-border-solid {{ $notification->read_at ? 'bg-surface' : 'bg-secondary/30' }}">
+                        <p class="text-xs font-black text-text-primary m-0">{{ $data['title'] ?? 'Notifikasi' }}</p>
+                        <p class="text-[11px] font-medium text-text-muted m-0 mt-1">{{ $data['message'] ?? '' }}</p>
+                    </div>
+                @empty
+                    <p class="text-xs font-bold text-text-muted">Belum ada notifikasi admin.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <div class="lg:col-span-2">
             <div class="admin-card h-full m-0 flex flex-col">
@@ -53,7 +140,7 @@
                         <li class="flex items-start gap-3">
                             <i class="fa-solid fa-map-pin text-success mt-1"></i>
                             <div>
-                                <strong class="block text-text-onsurface">{{ $location->validation?->report?->user?->name ?? 'Laporan' }}</strong>
+                                <strong class="block text-text-onsurface">{{ $location->validation?->report?->user?->full_name ?? 'Laporan' }}</strong>
                                 <small class="text-text-muted font-bold">{{ $location->publish_date?->format('d M Y') ?? '' }}</small>
                             </div>
                         </li>
