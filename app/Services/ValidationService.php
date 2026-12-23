@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\Validation;
+use App\Notifications\ReportStatusNotification;
 use App\Repositories\Contracts\MapLocationRepositoryInterface;
 use App\Repositories\Contracts\ValidationRepositoryInterface;
 use Throwable;
@@ -12,7 +13,8 @@ class ValidationService
 {
     public function __construct(
         private readonly ValidationRepositoryInterface $validations,
-        private readonly MapLocationRepositoryInterface $mapLocations
+        private readonly MapLocationRepositoryInterface $mapLocations,
+        private readonly PushNotificationService $pushNotifications
     ) {}
 
     public function validate(Validation $validation, array $data, User $admin): Validation
@@ -51,6 +53,38 @@ class ValidationService
                 $this->mapLocations->upsertFromReport($validation, $validation->report, $mapPayload);
             } else {
                 $this->mapLocations->deleteByValidationId($validation->id);
+            }
+
+            $validation->loadMissing('report.user');
+            $report = $validation->report;
+
+            if (
+                $report?->user &&
+                in_array($validation->approval_status, ['approved', 'rejected'], true)
+            ) {
+                try {
+                    $report->user->notify(new ReportStatusNotification(
+                        $report,
+                        $validation->approval_status,
+                        $validation->evaluation_note
+                    ));
+
+                    $approved = $validation->approval_status === 'approved';
+                    $this->pushNotifications->sendToUser(
+                        $report->user,
+                        $approved ? 'Laporan Disetujui' : 'Laporan Ditolak',
+                        $approved
+                            ? 'Laporan Anda telah disetujui dan dipublikasikan ke peta.'
+                            : 'Laporan Anda ditolak.' . ($validation->evaluation_note ? ' Catatan: ' . $validation->evaluation_note : ''),
+                        [
+                            'type' => 'report_status',
+                            'report_id' => (string) $report->id,
+                            'status' => $validation->approval_status,
+                        ]
+                    );
+                } catch (Throwable) {
+                    // Notification failure must not roll back a valid decision.
+                }
             }
 
             return $validation;
