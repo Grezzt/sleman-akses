@@ -30,6 +30,31 @@ class MediaController extends Controller
     ]);
   }
 
+  public function upload(Request $request): JsonResponse
+  {
+    $validated = $request->validate([
+      'photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+    ]);
+
+    try {
+      $url = $this->photos->upload($validated['photo'], (int) Auth::id());
+    } catch (\RuntimeException $e) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Gagal mengunggah foto laporan.',
+        'errors' => null,
+      ], 500);
+    }
+
+    return response()->json([
+      'success' => true,
+      'message' => 'Foto berhasil diunggah.',
+      'data' => [
+        'photo_url' => $url,
+      ],
+    ], 201);
+  }
+
   public function destroy(int $id): JsonResponse
   {
     $user = Auth::user();
@@ -50,7 +75,14 @@ class MediaController extends Controller
       ], 400);
     }
 
-    $this->photos->delete($report->photo_url);
+    $photoUrls = array_values(array_filter(
+      array_map('trim', explode(',', (string) $report->photo_url)),
+      fn (string $url) => $url !== ''
+    ));
+
+    foreach ($photoUrls as $photoUrl) {
+      $this->photos->delete($photoUrl);
+    }
 
     $report->photo_url = null;
     $report->save();
