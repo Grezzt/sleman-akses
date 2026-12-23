@@ -363,15 +363,24 @@
         </div>
     </section>
 
-    {{-- <!-- 4. DOWNLOAD CTA (Preserved Section) -->
+    <!-- 4. DOWNLOAD CTA -->
     <section class="py-24 bg-secondary overflow-hidden">
         <div class="container px-4 mx-auto max-w-7xl">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
                 <div class="order-2 md:order-1 relative flex justify-center">
                     <!-- Mobile Mockup -->
                     <div class="card-solid bg-surface p-4 max-w-xs w-full rotate-[-4deg] hover:rotate-0 transition-transform duration-500">
-                        <div class="bg-gray-100 rounded-2xl overflow-hidden aspect-[9/19] relative border-4 border-text-onsurface">
-                            <img src="{{ asset('images/mobile-mockup.jpg') }}" alt="Aplikasi Sleman Akses" class="w-full h-full object-cover">
+                        <div class="bg-[var(--color-primary)] rounded-2xl overflow-hidden aspect-[9/19] relative border-4 border-text-onsurface flex flex-col items-center justify-center gap-4 p-6">
+                            <img src="{{ asset('Logo Image_margin.svg') }}" alt="Aplikasi Sleman Akses" class="w-24 h-24 object-contain">
+                            <div class="text-center">
+                                <p class="font-black text-surface text-xl mb-1">Sleman Akses</p>
+                                <p class="text-secondary text-xs font-bold">Peta Aksesibilitas Kabupaten Sleman</p>
+                            </div>
+                            <div class="w-full mt-4 space-y-2">
+                                <div class="h-3 rounded-full bg-surface/30"></div>
+                                <div class="h-3 rounded-full bg-surface/20 w-3/4"></div>
+                                <div class="h-3 rounded-full bg-secondary w-1/2"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -379,23 +388,23 @@
                 <div class="order-1 md:order-2">
                     <p class="font-bold text-primary mb-4 uppercase tracking-wider text-sm">Aplikasi Mobile</p>
                     <h2 class="font-black text-primary mb-6 leading-tight" style="font-size: clamp(32px, 4vw, 56px); letter-spacing: -0.02em;">
-                        Kontribusi Lebih Cepat & Mudah
+                        Kontribusi Lebih Cepat &amp; Mudah
                     </h2>
                     <p class="text-primary/80 text-lg mb-8 font-medium max-w-lg">
                         Unduh aplikasi Sleman Akses di smartphone Anda. Foto fasilitas, tentukan lokasi otomatis menggunakan GPS, dan kirim laporan dalam hitungan detik.
                     </p>
 
-                    <a href="#" class="inline-flex items-center gap-4 bg-primary text-surface px-8 py-4 rounded-xl border-2 border-primary shadow-[4px_4px_0px_0px_#022c22] hover:translate-y-[2px] hover:translate-x-[2px] hover:shadow-[2px_2px_0px_0px_#022c22] transition-all">
-                        <i class="fab fa-google-play text-3xl text-secondary"></i>
+                    <a href="{{ route('public.download') }}" class="inline-flex items-center gap-4 bg-primary text-surface px-8 py-4 rounded-xl border-2 border-primary shadow-[4px_4px_0px_0px_#022c22] hover:translate-y-[2px] hover:translate-x-[2px] hover:shadow-[2px_2px_0px_0px_#022c22] transition-all">
+                        <i class="fa-brands fa-android text-3xl text-secondary"></i>
                         <div class="text-left">
-                            <div class="text-xs font-bold uppercase tracking-wider text-surface/70">Get it on</div>
-                            <div class="text-xl font-black leading-none">Google Play</div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-surface/70">Unduh Sekarang</div>
+                            <div class="text-xl font-black leading-none">Aplikasi Android</div>
                         </div>
                     </a>
                 </div>
             </div>
         </div>
-    </section> --}}
+    </section>
 @endsection
 
 @push('scripts')

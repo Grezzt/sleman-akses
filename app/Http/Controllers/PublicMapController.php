@@ -57,7 +57,7 @@ class PublicMapController extends Controller
         ->unique()
         ->values();
 
-      $reporterName = $report?->user?->name ?? 'Anonim';
+      $reporterName = $report?->user?->full_name ?? 'Anonim';
       
       $primaryNameStr = strtolower($primaryCategory?->facility_name ?? '');
       $primaryIconFile = 'parkir-difabel.svg';
@@ -79,7 +79,7 @@ class PublicMapController extends Controller
         'lng' => (float) $location->longitude,
         'place_name' => $location->place_name ?? 'Lokasi Publik',
         'address' => $location->address ?? 'Alamat belum tersedia',
-        'photo_url' => $report?->photo_url,
+        'photo_url' => $location->photo_url ?: $report?->photo_url,
         'categories' => $categoryNames,
         'primary_category' => $primaryCategory?->facility_name,
         'primary_icon' => $primaryCategory?->icon_marker,

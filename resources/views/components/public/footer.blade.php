@@ -11,11 +11,9 @@
                 <p class="text-surface/90 text-base font-medium mb-6 max-w-md leading-relaxed">
                     Platform pemetaan digital partisipatif untuk mewujudkan Kabupaten Sleman yang inklusif dan aksesibel bagi seluruh masyarakat, khususnya penyandang disabilitas fisik.
                 </p>
-                <div class="flex gap-3">
-                    <a href="#" class="w-10 h-10 rounded-lg bg-surface border-2 border-text-onsurface flex items-center justify-center text-primary text-lg shadow-[2px_2px_0px_0px_#0F0F0F] hover:-translate-y-1 hover:shadow-[1px_1px_0px_0px_#0F0F0F] transition-all"><i class="fab fa-facebook-f"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-lg bg-surface border-2 border-text-onsurface flex items-center justify-center text-primary text-lg shadow-[2px_2px_0px_0px_#0F0F0F] hover:-translate-y-1 hover:shadow-[1px_1px_0px_0px_#0F0F0F] transition-all"><i class="fab fa-twitter"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-lg bg-surface border-2 border-text-onsurface flex items-center justify-center text-primary text-lg shadow-[2px_2px_0px_0px_#0F0F0F] hover:-translate-y-1 hover:shadow-[1px_1px_0px_0px_#0F0F0F] transition-all"><i class="fab fa-instagram"></i></a>
-                </div>
+                <a href="{{ route('public.download') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface text-primary font-black text-sm border-2 border-text-onsurface shadow-[2px_2px_0px_0px_#0F0F0F] hover:-translate-y-0.5 transition-all">
+                    <i class="fa-brands fa-android"></i> Unduh Aplikasi Android
+                </a>
             </div>
 
             <div>
@@ -45,10 +43,11 @@
 
         <div class="border-t-2 border-surface/20 pt-6 flex flex-col md:flex-row justify-between items-center text-surface/80 font-bold text-sm gap-4">
             <p>&copy; {{ date('Y') }} Sleman Akses.</p>
-            {{-- <div class="flex gap-4">
-                <a href="#" class="hover:text-secondary transition-colors">Syarat & Ketentuan</a>
-                <a href="#" class="hover:text-secondary transition-colors">Kebijakan Privasi</a>
-            </div> --}}
+            <div class="flex gap-4">
+                <a href="{{ route('public.terms') }}" class="hover:text-secondary transition-colors">Syarat & Ketentuan</a>
+                <a href="{{ route('public.privacy') }}" class="hover:text-secondary transition-colors">Kebijakan Privasi</a>
+                <a href="{{ route('public.download') }}" class="hover:text-secondary transition-colors">Unduh Aplikasi</a>
+            </div>
         </div>
     </div>
 </footer>

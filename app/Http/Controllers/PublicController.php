@@ -39,4 +39,40 @@ class PublicController extends Controller
     {
         return view('public.about');
     }
+
+    public function privacy(): View
+    {
+        return view('public.privacy');
+    }
+
+    public function terms(): View
+    {
+        return view('public.terms');
+    }
+
+    public function download(): View
+    {
+        $apkPath = $this->apkPath();
+
+        return view('public.download', [
+            'apkAvailable' => is_file($apkPath),
+            'apkSizeMb' => is_file($apkPath) ? round(filesize($apkPath) / 1048576, 1) : null,
+        ]);
+    }
+
+    public function downloadApk(): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $apkPath = $this->apkPath();
+
+        abort_if(!is_file($apkPath), 404, 'Berkas APK belum tersedia.');
+
+        return response()->download($apkPath, 'sleman-akses.apk', [
+            'Content-Type' => 'application/vnd.android.package-archive',
+        ]);
+    }
+
+    private function apkPath(): string
+    {
+        return storage_path('app/public/downloads/sleman-akses.apk');
+    }
 }

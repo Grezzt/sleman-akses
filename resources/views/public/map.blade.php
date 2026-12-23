@@ -356,6 +356,19 @@
                         <!-- Facility chips injected here -->
                     </div>
 
+                    <!-- Komunitas -->
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <h3 class="font-bold text-primary text-[15px] m-0">Komunitas</h3>
+                            <span id="panelCommunitySummary" class="text-[10px] font-black text-text-muted">0 Masih Sesuai · 0 Sudah Berubah</span>
+                        </div>
+                        <p class="text-[11px] text-text-muted mb-2">Konfirmasi dan komentar publik pengguna Sleman Akses.</p>
+                        <div id="panelCommunityComments" class="flex flex-col gap-2 max-h-44 overflow-y-auto pr-1">
+                            <p class="text-xs text-text-muted italic">Belum ada komentar komunitas.</p>
+                        </div>
+                        <p class="text-[10px] font-bold text-text-muted mt-2"><i class="fas fa-mobile-screen-button mr-1"></i>Beri konfirmasi & komentar melalui aplikasi mobile Sleman Akses.</p>
+                    </div>
+
                     <!-- Action Buttons (Neobrutalism Style) -->
                     <div class="mt-auto pt-2 flex flex-col gap-2.5">
                         <!-- Tombol Rute Navigasi Utama -->
@@ -858,6 +871,63 @@
                 }
             };
 
+            const escapeCommunityHtml = (value) => String(value ?? '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[s]));
+
+            const loadCommunity = async (locationId) => {
+                const summaryEl = document.getElementById('panelCommunitySummary');
+                const commentsEl = document.getElementById('panelCommunityComments');
+                if (!summaryEl || !commentsEl) return;
+
+                summaryEl.textContent = 'Memuat komunitas...';
+                commentsEl.innerHTML = '';
+
+                try {
+                    const response = await fetch(`/api/v1/map/${locationId}/community`, {
+                        headers: {
+                            'Accept': 'application/json',
+                            'ngrok-skip-browser-warning': '69420'
+                        }
+                    });
+                    if (!response.ok) throw new Error('failed');
+                    const json = await response.json();
+                    const data = json.data || {};
+                    const summary = data.summary || {};
+                    summaryEl.textContent = `${summary.still_valid_count || 0} Masih Sesuai · ${summary.changed_count || 0} Sudah Berubah`;
+
+                    const comments = data.comments || [];
+                    if (comments.length === 0) {
+                        commentsEl.innerHTML = '<p class="text-xs text-text-muted italic">Belum ada komentar komunitas.</p>';
+                        return;
+                    }
+
+                    commentsEl.innerHTML = comments.map(c => {
+                        const changed = c.status === 'changed';
+                        const badge = changed
+                            ? 'bg-rose-100 text-rose-700 border-rose-400'
+                            : 'bg-emerald-100 text-emerald-800 border-emerald-400';
+                        const statusText = changed ? 'Sudah Berubah' : 'Masih Sesuai';
+                        const text = c.comment ? `<p class="text-[11px] font-medium text-text-onsurface mt-1 leading-relaxed">${escapeCommunityHtml(c.comment)}</p>` : '';
+                        const photo = c.photo_url ? `<img src="${escapeCommunityHtml(c.photo_url)}" alt="Foto komunitas" class="mt-2 w-full h-28 object-cover rounded-lg border border-border-solid">` : '';
+                        return `<div class="p-2.5 rounded-xl border border-border-solid bg-background/50">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-black text-primary">${escapeCommunityHtml(c.author_name || 'Pengguna')}</span>
+                                <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full border ${badge}">${statusText}</span>
+                            </div>
+                            ${text}${photo}
+                        </div>`;
+                    }).join('');
+                } catch (_) {
+                    summaryEl.textContent = 'Komunitas tidak tersedia';
+                    commentsEl.innerHTML = '';
+                }
+            };
+
             const showDetailPanel = (markerData) => {
                 activeMarkerId = markerData.id;
                 activeMarkerData = markerData;
@@ -937,6 +1007,8 @@
                     facContainer.innerHTML =
                         `<span class="text-sm text-text-muted italic col-span-2">Belum ada data fasilitas.</span>`;
                 }
+
+                loadCommunity(markerData.id);
 
                 panel.classList.add('active');
 
